@@ -16,8 +16,10 @@ try {
     $run = Join-Path $PSScriptRoot ('bin\installers\'+$version+'-'+[guid]::NewGuid().ToString('N'))
     $payload = Join-Path $run 'app\a\b'
     $release = Join-Path $run 'release'
-    dotnet publish DiskMap.csproj -c Release -p:Platform=x64 -r win-x64 --self-contained true -p:DebugType=None -p:DebugSymbols=false -o $payload
+    # WinUI build output preserves App.xbf and the app PRI; dotnet publish can omit both.
+    dotnet build DiskMap.csproj -c Release -p:Platform=x64 -r win-x64 --self-contained true -p:DebugType=None -p:DebugSymbols=false -o $payload
     if ($LASTEXITCODE -ne 0) { throw 'Disk Map build failed.' }
+    foreach ($required in 'DiskMap.exe','DiskMap.dll','DiskMap.ico','App.xbf','DiskMap.pri','Microsoft.UI.Xaml.dll','coreclr.dll') { if (!(Test-Path -LiteralPath (Join-Path $payload $required) -PathType Leaf)) { throw "Disk Map payload is missing $required." } }
     if (Get-ChildItem -LiteralPath $payload -Filter '*.pdb' -Recurse -File) { throw 'Public payload unexpectedly contains debug symbols.' }
     & $vpk pack --packId PLEXFX.DiskMap --packTitle 'Disk Map' --packAuthors PLEXFX --packVersion $version --packDir $payload --mainExe DiskMap.exe --runtime win-x64 --icon DiskMap.ico --shortcuts StartMenuRoot --outputDir $release
     if ($LASTEXITCODE -ne 0) { throw 'Disk Map packaging failed.' }
